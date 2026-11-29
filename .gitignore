@@ -25,3 +25,6 @@ certificates/
 android/gradle.properties
 android/app/*.keystore
 android/app/*.jks
+
+# SearXNG configuration - contains instance secret
+searxng/settings.yml

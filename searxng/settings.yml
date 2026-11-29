@@ -1,7 +1,7 @@
 server:
   bind: "0.0.0.0:8080"
-  base_url: https://search.yourdomain.com
-  secret: "6f412b54063a090bbaa958be80e07389c64d6b4380b50ae407b5f533f2638147"
+  base_url: http://localhost:8080
+  secret: "${SEARXNG_SECRET:-change-me-in-production}"
   limiter: false
 
 outgoing:

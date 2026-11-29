@@ -7,6 +7,18 @@ import dotenv from "dotenv";
 import crypto from "crypto";
 import fs from "fs";
 
+// ---------------------------------------------------------------------------
+// Password entry type - re-exported from renderer via ipc, defined here for IPC handler signatures
+// ---------------------------------------------------------------------------
+export interface PasswordEntry {
+  id: string;
+  origin: string;
+  username: string;
+  password: string; // encrypted & base64-encoded in storage
+  createdAt: number;
+  updatedAt: number;
+}
+
 dotenv.config();
 
 // In production __dirname is <app>/dist-electron/electron.
@@ -386,6 +398,103 @@ ipcMain.handle("vpn-test", async (_event, testUrl: string) => {
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+});
+
+// ---------------------------------------------------------------------------
+// Password manager (encrypted via Electron safeStorage)
+// ---------------------------------------------------------------------------
+
+const PASSWORD_STORE_FILE = path.join(userDataDirectory, "passwords.json");
+
+function readPasswordStore(): PasswordEntry[] {
+  try {
+    if (!fs.existsSync(PASSWORD_STORE_FILE)) return [];
+    const raw = JSON.parse(fs.readFileSync(PASSWORD_STORE_FILE, "utf8"));
+    if (!Array.isArray(raw)) return [];
+    return raw as PasswordEntry[];
+  } catch {
+    return [];
+  }
+}
+
+function writePasswordStore(entries: PasswordEntry[]): void {
+  fs.writeFileSync(PASSWORD_STORE_FILE, JSON.stringify(entries, null, 2), {
+    mode: 0o600,
+  });
+}
+
+function encryptPassword(value: string): string {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows secure credential storage is unavailable.");
+  }
+  return safeStorage.encryptString(value).toString("base64");
+}
+
+function decryptPassword(value: string): string {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows secure credential storage is unavailable.");
+  }
+  return safeStorage.decryptString(Buffer.from(value, "base64")).toString();
+}
+
+ipcMain.handle("passwords:list", (event) => {
+  if (event.sender !== win?.webContents) {
+    throw new Error("Passwords can only be read by the app window.");
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows secure credential storage is unavailable.");
+  }
+  const entries = readPasswordStore();
+  return entries.map((e) => ({
+    ...e,
+    password: decryptPassword(e.password),
+  }));
+});
+
+ipcMain.handle(
+  "passwords:save",
+  (event, entry: Omit<PasswordEntry, "id" | "createdAt" | "updatedAt"> & { id?: string }) => {
+    if (event.sender !== win?.webContents) {
+      throw new Error("Passwords can only be saved by the app window.");
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error("Windows secure credential storage is unavailable.");
+    }
+    if (!entry.origin || !entry.username || !entry.password) {
+      throw new Error("Origin, username, and password are required.");
+    }
+    const now = Date.now();
+    const entries = readPasswordStore();
+    const existingIndex = entries.findIndex((e) => e.id === entry.id);
+    const entryToSave: PasswordEntry = {
+      id: entry.id ?? crypto.randomUUID(),
+      origin: entry.origin.trim(),
+      username: entry.username.trim(),
+      password: encryptPassword(entry.password),
+      createdAt: existingIndex >= 0 ? entries[existingIndex].createdAt : now,
+      updatedAt: now,
+    };
+    if (existingIndex >= 0) {
+      entries[existingIndex] = entryToSave;
+    } else {
+      entries.push(entryToSave);
+    }
+    writePasswordStore(entries);
+    return { ...entryToSave, password: entry.password };
+  }
+);
+
+ipcMain.handle("passwords:delete", (event, id: string) => {
+  if (event.sender !== win?.webContents) {
+    throw new Error("Passwords can only be modified by the app window.");
+  }
+  const entries = readPasswordStore();
+  const filtered = entries.filter((e) => e.id !== id);
+  if (filtered.length === entries.length) {
+    return { ok: false, error: "Password entry not found." };
+  }
+  writePasswordStore(filtered);
+  return { ok: true };
 });
 
 // ---------------------------------------------------------------------------

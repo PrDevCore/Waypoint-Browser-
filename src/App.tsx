@@ -9,6 +9,7 @@ import { WorkflowBoard } from './components/WorkflowBoard';
 import { CollaborativeDocs } from './components/CollaborativeDocs';
 import { TeamHub } from './components/TeamHub';
 import { VpnHub } from './components/VpnHub';
+import { SearxngHealthBanner } from './components/SearxngHealthBanner';
 import { ThemeCustomizer } from './components/ThemeCustomizer';
 import { useAuth } from './contexts/AuthContext';
 import Login from './pages/Login';
@@ -50,6 +51,7 @@ function AppShell() {
 
   return (
     <div className={`min-h-screen ${getBgClass()} font-sans transition-colors`}>
+      <SearxngHealthBanner />
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}

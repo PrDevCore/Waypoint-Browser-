@@ -28,29 +28,20 @@ import {
 import type { BrowserSettings as BrowserSettingsType, BrowsingData, SearchEngine } from '../types';
 import { DEFAULT_BROWSER_SETTINGS } from '../types';
 import { isElectron } from '../lib/vpn';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+import {
+  checkSearxngHealth,
+  getSearxngUrl,
+  isSearxngConfigured,
+  searxngHomeUrl,
+  searxngSearchUrl,
+  SEARCH_ENGINES,
+  useSearxngEngines,
+  useSearxngHealth,
+import { PasswordManager } from './PasswordManager';
+} from '../lib/search';
 
 const LS_SETTINGS = 'waypoint.browser.settings';
 const LS_BROWSING_DATA = 'waypoint.browsing.data';
-
-const SEARXNG_URL = (import.meta.env.VITE_SEARXNG_URL ?? '').replace(/\/$/, '');
-
-function searxngSearchUrl(q: string, engine?: string): string {
-  if (!SEARXNG_URL) {
-    return `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
-  }
-  const engineParam = engine ? `&engines=${engine}` : '';
-  return `${SEARXNG_URL}/search?q=${encodeURIComponent(q)}&format=html${engineParam}`;
-}
-
-const SEARCH_ENGINES: SearchEngine[] = [
-  { id: 'ddg', label: 'DuckDuckGo (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'duckduckgo') },
-  { id: 'google', label: 'Google (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'google') },
-  { id: 'bing', label: 'Bing (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'bing') },
-];
 
 const FONT_SIZES = [
   { id: 'small' as const, label: 'Small', rem: 0.875 },
@@ -82,9 +73,9 @@ export function readBrowserSettings(): BrowserSettingsType {
     const settings = { ...DEFAULT_BROWSER_SETTINGS, ...(parsed as Partial<BrowserSettingsType>) };
     const homepage = new URL(settings.homepage);
     if (homepage.protocol !== 'http:' && homepage.protocol !== 'https:') settings.homepage = DEFAULT_BROWSER_SETTINGS.homepage;
-    if (!['ddg', 'google', 'bing'].includes(settings.searchEngine)) settings.searchEngine = DEFAULT_BROWSER_SETTINGS.searchEngine;
+    if (typeof settings.searchEngine !== 'string' || !settings.searchEngine) settings.searchEngine = DEFAULT_BROWSER_SETTINGS.searchEngine;
     if (!Number.isFinite(settings.zoomLevel) || settings.zoomLevel < 50 || settings.zoomLevel > 200) settings.zoomLevel = DEFAULT_BROWSER_SETTINGS.zoomLevel;
-    if (SEARXNG_URL) settings.homepage = `${SEARXNG_URL}/search?q=home&format=html`;
+    if (isSearxngConfigured()) settings.homepage = searxngHomeUrl();
     return settings;
   } catch {
     return { ...DEFAULT_BROWSER_SETTINGS };
@@ -140,6 +131,17 @@ interface GeneralProps {
 }
 
 function General({ settings, onUpdate }: GeneralProps) {
+  const { engines: dynamicEngines, loading: enginesLoading } =
+    useSearxngEngines();
+  // Fall back to hardcoded engines if dynamic discovery hasn't loaded yet
+  const searchEngines =
+    dynamicEngines.length > 0
+      ? dynamicEngines.map((e) => ({
+          id: e.engine,
+          label: `${e.name} (via SearXNG)`,
+          url: (q: string) => searxngSearchUrl(q, e.engine),
+        }))
+      : SEARCH_ENGINES;
   return (
     <div className="space-y-6">
       <div className="space-y-3">
@@ -155,7 +157,7 @@ function General({ settings, onUpdate }: GeneralProps) {
             Default search engine
           </label>
           <div className="grid grid-cols-3 gap-2">
-            {SEARCH_ENGINES.map((engine) => {
+            {searchEngines.map((engine) => {
               const selected = settings.searchEngine === engine.id;
               return (
                 <button

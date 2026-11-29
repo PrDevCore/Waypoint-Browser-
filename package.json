@@ -34,6 +34,7 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
@@ -66,7 +67,7 @@
   },
   "build": {
     "forceCodeSigning": true,
-    "appId": "com.example.waypoint",
+    "appId": "com.prdevcore.waypoint",
     "productName": "Waypoint",
     "directories": {
       "output": "release"
@@ -86,7 +87,9 @@
       "icon": "public/waypoint-icon.svg",
       "signAndEditExecutable": true,
       "signtoolOptions": {
-        "signingHashAlgorithms": ["sha256"],
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
         "rfc3161TimeStampServer": "http://timestamp.digicert.com"
       }
     }

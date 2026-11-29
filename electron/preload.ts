@@ -55,18 +55,51 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showDownload: (downloadPath: string): Promise<void> =>
     ipcRenderer.invoke("browser:show-download", downloadPath),
 
-  setBrowserPrivacy: (preferences: { blockThirdPartyCookies: boolean; sendDoNotTrack: boolean }): Promise<void> =>
+  setBrowserPrivacy: (preferences: {
+    blockThirdPartyCookies: boolean;
+    sendDoNotTrack: boolean;
+  }): Promise<void> =>
     ipcRenderer.invoke("browser:set-privacy", preferences),
 
   onDownloadChanged: (callback: (download: BrowserDownload) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, download: BrowserDownload) => callback(download);
+    const listener = (_event: Electron.IpcRendererEvent, download: BrowserDownload) =>
+      callback(download);
     ipcRenderer.on("browser:download", listener);
     return () => ipcRenderer.removeListener("browser:download", listener);
   },
 
   onOpenUrl: (callback: (url: string) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, url: string) => callback(url);
+    const listener = (_event: Electron.IpcRendererEvent, url: string) =>
+      callback(url);
     ipcRenderer.on("browser:open-url", listener);
     return () => ipcRenderer.removeListener("browser:open-url", listener);
   },
+
+  // Password manager APIs
+  listPasswords: (): Promise<Array<{
+    id: string;
+    origin: string;
+    username: string;
+    password: string;
+    createdAt: number;
+    updatedAt: number;
+  }>> =>
+    ipcRenderer.invoke("passwords:list"),
+
+  savePassword: (entry: {
+    origin: string;
+    username: string;
+    password: string;
+    id?: string;
+  }): Promise<{
+    id: string;
+    origin: string;
+    username: string;
+    password: string;
+    createdAt: number;
+    updatedAt: number;
+  }> => ipcRenderer.invoke("passwords:save", entry),
+
+  removePassword: (id: string): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke("passwords:delete"),
 });

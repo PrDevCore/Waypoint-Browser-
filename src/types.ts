@@ -82,7 +82,7 @@ export interface ChatMessage {
 // Browser settings types
 // ---------------------------------------------------------------------------
 
-export type SearchEngineId = 'ddg' | 'google' | 'bing';
+export type SearchEngineId = string;
 
 export interface SearchEngine {
   id: SearchEngineId;
@@ -119,6 +119,15 @@ export interface BrowsingData {
   cache: boolean;
   downloads: boolean;
   timeRange: 'past-hour' | 'past-day' | 'past-week' | 'past-month' | 'all-time';
+}
+
+export interface PasswordEntry {
+  id: string;
+  origin: string;
+  username: string;
+  password: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = {

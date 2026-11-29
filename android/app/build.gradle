@@ -18,10 +18,10 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('waypoint.keystore')
-            storePassword 'WaypointPrDevCore2025!'
-            keyAlias "waypoint"
-            keyPassword 'WaypointPrDevCore2025!'
+            storeFile file(project.findProperty('RELEASE_STORE_FILE') ?: 'waypoint.keystore')
+            storePassword project.findProperty('RELEASE_STORE_PASSWORD') ?: ''
+            keyAlias project.findProperty('RELEASE_KEY_ALIAS') ?: 'waypoint'
+            keyPassword project.findProperty('RELEASE_KEY_PASSWORD') ?: ''
         }
     }
 

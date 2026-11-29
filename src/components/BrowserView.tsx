@@ -1,7 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { BrowserSettings, BrowsingData, VpnLocation } from '../types';
+import type {
+  BrowserSettings,
+  BrowsingData,
+  SearchEngineId,
+  VpnLocation,
+} from '../types';
 import type { BrowserDownload } from '../electron';
-import { BrowserSettings as BrowserSettingsModal, readBrowserSettings } from './BrowserSettings';
+import {
+  BrowserSettings as BrowserSettingsModal,
+  readBrowserSettings,
+} from './BrowserSettings';
+import {
+  checkSearxngHealth,
+  getSearxngUrl,
+  isSearxngConfigured,
+  searxngHomeUrl,
+  searxngSearchUrl,
+  SEARCH_ENGINES,
+} from '../lib/search';
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, ChevronDown,
   Clock, Download, Globe, Lock, Plus, RotateCw, Search, ShieldAlert,
@@ -38,26 +54,8 @@ interface HistoryEntry {
 
 type Panel = 'bookmarks' | 'history' | 'downloads' | 'vpn' | null;
 
-const SEARXNG_URL = (import.meta.env.VITE_SEARXNG_URL ?? '').replace(/\/$/, '');
-
-function searxngSearchUrl(q: string, engine?: string): string {
-  if (!SEARXNG_URL) {
-    // Fallback to direct DuckDuckGo if SearXNG is not configured
-    return `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
-  }
-  const engineParam = engine ? `&engines=${engine}` : '';
-  return `${SEARXNG_URL}/search?q=${encodeURIComponent(q)}&format=html${engineParam}`;
-}
-
-const SEARCH_ENGINES = [
-  { id: 'ddg', label: 'DuckDuckGo (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'duckduckgo') },
-  { id: 'google', label: 'Google (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'google') },
-  { id: 'bing', label: 'Bing (SearXNG)', url: (q: string) => searxngSearchUrl(q, 'bing') },
-] as const;
-type SearchEngineId = (typeof SEARCH_ENGINES)[number]['id'];
-
 const NEW_TAB_URL = 'about:blank';
-const HOME_URL = SEARXNG_URL ? `${SEARXNG_URL}/search?q=home&format=html` : 'https://duckduckgo.com';
+const HOME_URL = isSearxngConfigured() ? searxngHomeUrl() : 'about:blank';
 const LS_BOOKMARKS = 'waypoint.bookmarks';
 const LS_HISTORY = 'waypoint.history';
 const LS_ENGINE = 'waypoint.engine';
