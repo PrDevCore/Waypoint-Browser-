@@ -37,7 +37,6 @@ import {
   SEARCH_ENGINES,
   useSearxngEngines,
   useSearxngHealth,
-import { PasswordManager } from './PasswordManager';
 } from '../lib/search';
 
 const LS_SETTINGS = 'waypoint.browser.settings';
