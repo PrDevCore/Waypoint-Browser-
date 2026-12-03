@@ -109,21 +109,7 @@ function makeTab(url = HOME_URL): Tab {
 }
 
 function readStartupTabs(settings: BrowserSettings): { tabs: Tab[]; activeId: string } {
-  if (settings.restoreOnStartup === 'previous') {
-    const saved = readLS<{ tabs?: unknown; activeId?: unknown }>(LS_TABS, {});
-    if (Array.isArray(saved.tabs)) {
-      const restored = saved.tabs
-        .filter((tab): tab is Tab => Boolean(tab && typeof tab === 'object' && typeof (tab as Tab).id === 'string' && typeof (tab as Tab).url === 'string' && (isWebUrl((tab as Tab).url) || (tab as Tab).url === NEW_TAB_URL)))
-        .map(tab => ({ ...tab, isLoading: false, canGoBack: false, canGoForward: false }));
-      if (restored.length) {
-        return { tabs: restored, activeId: restored.some(tab => tab.id === saved.activeId) ? String(saved.activeId) : restored[0].id };
-      }
-    }
-  }
-  const url = settings.restoreOnStartup === 'homepage' || settings.newTabPage === 'homepage'
-    ? settings.homepage
-    : NEW_TAB_URL;
-  const tab = makeTab(url);
+  const tab = makeTab(HOME_URL);
   return { tabs: [tab], activeId: tab.id };
 }
 
@@ -295,6 +281,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
       return;
     }
     webviewRefs.current[tabId] = el;
+    el.setAttribute('allowpopups', 'true');
 
     const update = (patch: Partial<Tab>) =>
       setTabs(prev => prev.map(t => t.id === tabId ? { ...t, ...patch } : t));
@@ -377,7 +364,12 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
     setIframeBlocked(null);
     if (isDesktopApp) {
       const webview = wv();
-      if (typeof webview?.loadURL === 'function') webview.loadURL(url);
+      if (typeof webview?.loadURL === 'function') {
+        void webview.loadURL(url).catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          if (!message.includes('ERR_ABORTED')) setLoadError(`Unable to load ${url}: ${message}`);
+        });
+      }
     }
     // On mobile (Capacitor), the iframe below re-renders with the new src —
     // no window.open needed for embedded browsing.
@@ -909,7 +901,6 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
                   src={tab.url}
                   partition="persist:waypoint-browser"
                   className="w-full h-full border-0"
-                  allowpopups={true}
                 />
               ) : (
                 // MOBILE: Load URL inside an iframe within the Capacitor WebView

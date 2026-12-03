@@ -125,10 +125,14 @@ export const createApp = ({ storePath }: AppOptions = {}): Express => {
   app.use(cookieParser());
 
   app.use((req: Request, res: Response, next: NextFunction) => {
-    const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
+    const configuredOrigins = (process.env.CORS_ORIGINS ?? "")
       .split(",")
       .map(origin => origin.trim())
       .filter(Boolean);
+    const localOrigins = process.env.NODE_ENV === "production"
+      ? []
+      : ["http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:3000", "http://127.0.0.1:5173"];
+    const allowedOrigins = [...new Set([...configuredOrigins, ...localOrigins])];
     const origin = req.headers.origin;
     if (origin && allowedOrigins.includes(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -148,6 +152,14 @@ export const createApp = ({ storePath }: AppOptions = {}): Express => {
   // Security headers
   // ---------------------------------------------------------------------------
   app.use((_req: Request, res: Response, next: NextFunction) => {
+    const configuredSearxngUrl = process.env.VITE_SEARXNG_URL ?? "https://waypoint-search-production.up.railway.app";
+    let searxngOrigin = "https://waypoint-search-production.up.railway.app";
+    try {
+      const parsed = new URL(configuredSearxngUrl);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") searxngOrigin = parsed.origin;
+    } catch {
+      // Keep the known-safe production SearXNG origin when configuration is invalid.
+    }
     // Strict CSP for the Electron shell (served from Express + built dist/).
     // - default-src 'self'          : only load resources from same origin
     // - script-src 'self'           : no inline scripts, no eval
@@ -164,7 +176,7 @@ export const createApp = ({ storePath }: AppOptions = {}): Express => {
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https: http:",
-        "connect-src 'self' ws://127.0.0.1:* wss://127.0.0.1:*",
+        `connect-src 'self' ${process.env.NODE_ENV === "production" ? "" : "http://localhost:8080 "}${searxngOrigin} ws://127.0.0.1:* wss://127.0.0.1:*`,
         "font-src 'self' data:",
         "frame-src https: http:",
         "object-src 'none'",
@@ -180,6 +192,37 @@ export const createApp = ({ storePath }: AppOptions = {}): Express => {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, db: "sqlite" });
+  });
+
+  app.get("/api/searxng/health", async (_req, res) => {
+    const searxngUrl = (process.env.VITE_SEARXNG_URL ?? "https://waypoint-search-production.up.railway.app").replace(/\/+$/, "");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`${searxngUrl}/search?q=test&format=json`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      res.json({ ok: response.ok, status: response.status });
+    } catch (error) {
+      res.json({ ok: false, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
+  app.get("/api/searxng/engines", async (_req, res) => {
+    const searxngUrl = (process.env.VITE_SEARXNG_URL ?? "https://waypoint-search-production.up.railway.app").replace(/\/+$/, "");
+    try {
+      const response = await fetch(`${searxngUrl}/engines`, { headers: { Accept: "application/json" } });
+      if (!response.ok) {
+        res.status(response.status).json({});
+        return;
+      }
+      res.json(await response.json());
+    } catch {
+      res.status(502).json({});
+    }
   });
 
   app.post("/api/auth/register", authRateLimit, async (req: Request, res: Response) => {

@@ -184,11 +184,12 @@ function General({ settings, onUpdate }: GeneralProps) {
           </label>
           <input
             type="url"
-            value={settings.homepage}
-            onChange={(e) => onUpdate({ homepage: e.target.value })}
+            value={searxngHomeUrl()}
+            readOnly
             placeholder="https://example.com"
             className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
           />
+          <p className="text-xs text-slate-500 dark:text-slate-400">Waypoint Search is the required homepage and startup page for this edition.</p>
         </div>
 
         <div className="space-y-2">
@@ -221,24 +222,10 @@ function General({ settings, onUpdate }: GeneralProps) {
             On startup
           </label>
           <div className="space-y-2">
-            {[
-              { id: 'default' as const, label: 'Open the new tab page' },
-              { id: 'previous' as const, label: 'Continue where you left off' },
-              { id: 'homepage' as const, label: 'Open the homepage' },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                onClick={() => onUpdate({ restoreOnStartup: opt.id })}
-                className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
-                  settings.restoreOnStartup === opt.id
-                    ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-200 dark:border-brand-900 text-brand-700 dark:text-brand-400 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <RotateCw className={`w-4 h-4 shrink-0 ${settings.restoreOnStartup === opt.id ? 'text-brand-600' : 'text-slate-400'}`} />
-                <span>{opt.label}</span>
-              </button>
-            ))}
+            <div className="flex items-center gap-2 w-full px-3 py-2 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-400">
+              <RotateCw className="w-4 h-4 shrink-0 text-brand-600" />
+              <span>Open Waypoint Search on startup</span>
+            </div>
           </div>
         </div>
       </div>
@@ -773,20 +760,26 @@ export const BrowserSettings: React.FC<BrowserSettingsProps> = ({
 }) => {
   const [settings, setSettings] = useState<BrowserSettingsType>(() => settingsValue);
   const [activeSection, setActiveSection] = useState<SettingSection>('general');
+  const [saved, setSaved] = useState(false);
 
   const updateSettings = useCallback((next: Partial<BrowserSettingsType>) => {
     setSettings((prev) => ({ ...prev, ...next }));
+    setSaved(false);
   }, []);
 
   useEffect(() => {
     setSettings(settingsValue);
   }, [settingsValue]);
 
-  // Persist settings on change
   useEffect(() => {
-    writeSettings(settings);
     if (JSON.stringify(settings) !== JSON.stringify(settingsValue)) onSettingsChange(settings);
   }, [settings, onSettingsChange]);
+
+  const saveSettings = useCallback(() => {
+    writeSettings(settings);
+    onSettingsChange(settings);
+    setSaved(true);
+  }, [onSettingsChange, settings]);
 
   if (!isOpen) return null;
 
@@ -849,10 +842,21 @@ export const BrowserSettings: React.FC<BrowserSettingsProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-8">
+           <div className="flex-1 overflow-y-auto p-6 space-y-8">
             {renderSection()}
           </div>
         </div>
+         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+           {saved && <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400"><Check className="w-4 h-4" />Settings saved</span>}
+           <button
+             type="button"
+             onClick={saveSettings}
+             className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
+           >
+             <Check className="w-4 h-4" />
+             Save Settings
+           </button>
+         </div>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 // All browser searches must route through the self-hosted SearXNG instance.
 // There is no direct search-engine fallback: if VITE_SEARXNG_URL is not set,
 // search throws a clear error instead of leaking traffic to a third party.
-const SEARXNG_URL = (import.meta.env.VITE_SEARXNG_URL ?? '').replace(/\/+$/, '');
+const SEARXNG_URL = (import.meta.env.VITE_SEARXNG_URL ?? 'https://waypoint-search-production.up.railway.app').replace(/\/+$/, '');
 
 export function getSearxngUrl(): string {
   return SEARXNG_URL;
@@ -59,12 +59,13 @@ export async function checkSearxngHealth(timeoutMs = 5000): Promise<SearxngHealt
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${SEARXNG_URL}/search?q=test&format=json`, {
+    const res = await fetch('/api/searxng/health', {
       method: 'GET',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
-    return { ok: res.ok, status: res.status, checkedAt: Date.now() };
+    const data = await res.json() as { ok?: boolean; status?: number; error?: string };
+    return { ok: data.ok === true, status: data.status, error: data.error, checkedAt: Date.now() };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return { ok: false, error: 'SearXNG request timed out', checkedAt: Date.now() };
@@ -118,7 +119,7 @@ export async function fetchSearxngEngines(timeoutMs = 5000): Promise<SearxngEngi
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${SEARXNG_URL}/engines`, {
+    const res = await fetch('/api/searxng/engines', {
       method: 'GET',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
