@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-The development server serves the Vite UI and API at `http://localhost:3000`. SQLite data is stored locally (see `DB_PATH` below). Copy `.env.example` to `.env` and set values as needed. For a production server, set a unique `JWT_SECRET`; production startup rejects the example/default secret. `PORT` and `HOST` control the listener, `DB_PATH` the SQLite file, and `CORS_ORIGINS` the allowed hosted-client origins. `COOKIE_SECURE=true` is for HTTPS deployments. `.env.example` also lists the hosted client API-base setting.
+The development server serves the Vite UI and API at `http://localhost:3000`. SQLite data is stored locally (see `DB_PATH` below). Copy `.env.example` to `.env` and set values as needed. Local browser origins (`localhost` and `127.0.0.1` on ports 3000 and 5173) are allowed automatically outside production. For a production server, set a unique `JWT_SECRET`; production startup rejects the example/default secret. `PORT` and `HOST` control the listener, `DB_PATH` the SQLite file, and `CORS_ORIGINS` must include every hosted browser or mobile origin that calls the API. `COOKIE_SECURE=true` is for HTTPS deployments. `.env.example` also lists the hosted client API-base setting.
 
 ## Checks
 

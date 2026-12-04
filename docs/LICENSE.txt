@@ -1,0 +1,50 @@
+WAYPOINT BROWSER
+PRIVACY POLICY AND TERMS & CONDITIONS
+
+Publisher: Pr Dev Core Tech
+Effective date: December 2, 2026
+
+IMPORTANT NOTICE
+This document is a professional product-policy template for Pr Dev Core Tech. Before public or commercial distribution, qualified legal counsel should adapt it to the publisher’s legal entity, contact details, governing law, jurisdictions, data practices, and regulatory obligations.
+
+PRIVACY POLICY
+
+1. Scope and responsibility
+This Privacy Policy explains how Pr Dev Core Tech handles information when you install or use Waypoint Browser (the “Software”). It applies to the desktop application and its integrated browsing and search features.
+
+2. Information handled
+The Software may handle browser settings, bookmarks, browsing history, downloads, search queries, and diagnostic information needed to operate requested features. Optional workspace or network features may process information you choose to submit.
+
+3. Local storage and retention
+Many settings and browser records are stored locally on your device. You control local retention through browser settings and operating-system controls. Pr Dev Core Tech does not receive locally stored browser data unless the Software or a feature expressly sends it to a configured service.
+
+4. SearXNG and third-party services
+Search requests are sent to the configured self-hosted SearXNG instance at the time of use. Visited websites, search providers, proxy services, and other third parties operate under their own privacy notices and may collect information independently. Pr Dev Core Tech does not control third-party privacy practices.
+
+5. Security and children
+No software or transmission can be guaranteed completely secure. Keep your device, accounts, and configured services protected. The Software is not directed to children below the minimum age required by applicable law.
+
+6. Your choices and contact
+You may clear local browser data, stop using the Software, or uninstall it at any time. For privacy questions or requests, contact Pr Dev Core Tech through the official support channel provided with your distribution of the Software.
+
+TERMS & CONDITIONS
+
+1. Agreement
+These Terms & Conditions form an agreement between you and Pr Dev Core Tech governing your use of Waypoint Browser. By selecting “I Agree,” installing, or using the Software, you accept these terms. If you do not agree, select “I Do Not Agree,” do not install or use the Software, and uninstall it if already installed.
+
+2. License and permitted use
+Subject to these terms, Pr Dev Core Tech grants you a limited, non-exclusive, non-transferable, revocable license to use the Software for lawful purposes. You must not misuse the Software, interfere with its operation, bypass security controls, access systems without authorization, distribute malware, infringe rights, or violate applicable law.
+
+3. Third-party services and content
+The Software provides access to third-party websites and services, including a configured SearXNG deployment. You are responsible for your activity and must follow the terms, licenses, and acceptable-use rules of those services. Pr Dev Core Tech does not control or guarantee third-party content, availability, or accuracy.
+
+4. Updates, availability, and support
+Pr Dev Core Tech may update, modify, suspend, or discontinue features. The Software is provided on an “as available” basis, and uninterrupted operation, compatibility, search results, or error-free performance is not guaranteed.
+
+5. Disclaimers and limitation of liability
+To the maximum extent permitted by law, the Software is provided without warranties, express or implied. Pr Dev Core Tech is not liable for indirect, incidental, special, consequential, or loss-of-data damages arising from or related to use of the Software, except where liability cannot lawfully be excluded.
+
+6. Changes and termination
+These terms may be updated from time to time. Your continued use after an effective update constitutes acceptance where permitted by law. Your license ends automatically if you breach these terms; you must then stop using and remove the Software.
+
+By selecting I Agree, you acknowledge that you have read and accept this Privacy Policy and these Terms & Conditions. If you select I Do Not Agree, installation or use must stop.

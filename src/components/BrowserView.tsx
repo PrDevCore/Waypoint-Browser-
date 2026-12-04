@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   BrowserSettings,
+  BrowserSession,
   BrowsingData,
   SearchEngineId,
   VpnLocation,
@@ -10,6 +11,7 @@ import {
   BrowserSettings as BrowserSettingsModal,
   readBrowserSettings,
 } from './BrowserSettings';
+import { SessionManager } from './SessionManager';
 import {
   checkSearxngHealth,
   getSearxngUrl,
@@ -20,7 +22,7 @@ import {
 } from '../lib/search';
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, ChevronDown,
-  Clock, Download, Globe, Lock, Plus, RotateCw, Search, ShieldAlert,
+  Clock, Clock3, Download, Globe, Lock, Plus, RotateCw, Search, ShieldAlert,
   ShieldCheck, Star, Trash2, X, AlertTriangle, Settings2,
 } from 'lucide-react';
 
@@ -61,6 +63,8 @@ const LS_HISTORY = 'waypoint.history';
 const LS_ENGINE = 'waypoint.engine';
 const LS_TABS = 'waypoint.tabs';
 const LS_DOWNLOADS = 'waypoint.downloads';
+const LS_SESSIONS = 'waypoint.sessions';
+const LS_LAST_SESSION = 'waypoint.last-session';
 const MAX_HISTORY = 500;
 const MAX_DOWNLOADS = 100;
 
@@ -106,6 +110,10 @@ function writeLS(key: string, val: unknown) {
 
 function makeTab(url = HOME_URL): Tab {
   return { id: uid(), url, title: url === NEW_TAB_URL ? 'New tab' : url, isLoading: false, canGoBack: false, canGoForward: false };
+}
+
+function tabsFromSession(session: BrowserSession): Tab[] {
+  return session.tabs.map(tab => ({ ...tab, id: uid(), isLoading: false, canGoBack: false, canGoForward: false }));
 }
 
 function readStartupTabs(settings: BrowserSettings): { tabs: Tab[]; activeId: string } {
@@ -173,7 +181,15 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
   vpnEnabled, setVpnEnabled, vpnLocations, activeVpnLocation, setActiveVpnLocation,
 }) => {
   const [browserSettings, setBrowserSettings] = useState<BrowserSettings>(() => readBrowserSettings());
-  const [startup] = useState(() => readStartupTabs(browserSettings));
+  const [startup] = useState(() => {
+    const lastSession = readLS<BrowserSession | null>(LS_LAST_SESSION, null);
+    if (browserSettings.restoreOnStartup === 'previous' && lastSession?.tabs.length) {
+      const restoredTabs = tabsFromSession(lastSession);
+      const restoredActive = restoredTabs.find(tab => tab.url === lastSession.activeUrl) ?? restoredTabs[0];
+      return { tabs: restoredTabs, activeId: restoredActive.id };
+    }
+    return readStartupTabs(browserSettings);
+  });
   const [tabs, setTabs] = useState<Tab[]>(() => startup.tabs);
   const [activeId, setActiveId] = useState<string>(() => startup.activeId);
   const activeTab = tabs.find(t => t.id === activeId) ?? tabs[0];
@@ -184,6 +200,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => readLS(LS_BOOKMARKS, []));
   const [history, setHistory] = useState<HistoryEntry[]>(() => readLS(LS_HISTORY, []));
   const [downloads, setDownloads] = useState<BrowserDownload[]>(() => readLS<BrowserDownload[]>(LS_DOWNLOADS, []).map(download => download.state === 'progressing' ? { ...download, state: 'interrupted' } : download));
+  const [sessions, setSessions] = useState<BrowserSession[]>(() => readLS<BrowserSession[]>(LS_SESSIONS, []));
   const [engine, setEngine] = useState<SearchEngineId>(() => browserSettings.searchEngine);
 
   const [panel, setPanel] = useState<Panel>(null);
@@ -191,6 +208,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [iframeBlocked, setIframeBlocked] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sessionManagerOpen, setSessionManagerOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const isDesktopApp = Boolean(window.electronAPI);
@@ -465,6 +483,38 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
     : history;
 
   const togglePanel = (p: Panel) => setPanel(prev => prev === p ? null : p);
+
+  useEffect(() => { writeLS(LS_SESSIONS, sessions); }, [sessions]);
+  useEffect(() => {
+    writeLS(LS_LAST_SESSION, {
+      id: 'last-session',
+      name: 'Last session',
+      tabs: tabs.map(tab => ({ url: tab.url, title: tab.title, favicon: tab.favicon })),
+      activeUrl: activeTab.url,
+      updatedAt: Date.now(),
+    } satisfies BrowserSession);
+  }, [activeId, activeTab.url, tabs]);
+
+  const saveSession = useCallback((name: string) => {
+    const session: BrowserSession = {
+      id: uid(),
+      name,
+      tabs: tabs.map(tab => ({ url: tab.url, title: tab.title, favicon: tab.favicon })),
+      activeUrl: activeTab.url,
+      updatedAt: Date.now(),
+    };
+    setSessions(previous => [session, ...previous].slice(0, 20));
+  }, [activeTab.url, tabs]);
+
+  const restoreSession = useCallback((session: BrowserSession) => {
+    const restoredTabs = tabsFromSession(session);
+    if (!restoredTabs.length) return;
+    const restoredActive = restoredTabs.find(tab => tab.url === session.activeUrl) ?? restoredTabs[0];
+    setTabs(restoredTabs);
+    setActiveId(restoredActive.id);
+    setUrlInput(restoredActive.url);
+    setSessionManagerOpen(false);
+  }, []);
   const isHttps = activeTab.url.startsWith('https://');
   const isNewTab = activeTab.url === NEW_TAB_URL;
 
@@ -477,7 +527,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
 
   return (
     <>
-      <div className="flex flex-col h-[calc(100vh-65px)] bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
+      <div className="flex min-h-0 flex-col h-[calc(100dvh-65px)] bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
         {/* Tab bar */}
         <div className="flex items-center gap-0.5 px-3 pt-2 bg-slate-200/80 dark:bg-slate-900/90 border-b border-slate-300 dark:border-slate-800 overflow-x-auto shrink-0">
           <div className="flex items-center gap-1.5 mr-3 shrink-0">
@@ -533,7 +583,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
         </div>
 
         {/* Toolbar */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto px-2 sm:px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               onClick={() => {
@@ -565,8 +615,12 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
                 } else if (typeof webview?.reload === 'function') {
                   webview.reload();
                 } else if (!isDesktopApp) {
-                  // On mobile, increment reloadKey to force iframe re-mount
-                  setReloadKey(k => k + 1);
+                  const capBrowser = (window as any).Capacitor?.Plugins?.Browser;
+                  if (capBrowser && activeTab.url !== NEW_TAB_URL) {
+                    openExternal(activeTab.url);
+                  } else {
+                    setReloadKey(k => k + 1);
+                  }
                 }
               }}
               aria-label={isDesktopApp ? (activeTab.isLoading ? 'Stop' : 'Reload') : 'Open in browser'}
@@ -679,6 +733,15 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
           </button>
 
           <button
+            onClick={() => setSessionManagerOpen(true)}
+            aria-label="Open session manager"
+            title="Session manager"
+            className="p-1.5 rounded-lg transition-colors shrink-0 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-white"
+          >
+            <Clock3 className="w-4 h-4" />
+          </button>
+
+          <button
             onClick={() => setSettingsOpen(true)}
             aria-label="Browser settings"
             className="p-1.5 rounded-lg transition-colors shrink-0 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-white"
@@ -774,6 +837,15 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
                         placeholder="Filter history…"
                         className="flex-1 bg-transparent text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
                       />
+      <SessionManager
+        isOpen={sessionManagerOpen}
+        sessions={sessions}
+        onClose={() => setSessionManagerOpen(false)}
+        onSave={saveSession}
+        onRestore={restoreSession}
+        onRename={(id, name) => setSessions(current => current.map(session => session.id === id ? { ...session, name, updatedAt: Date.now() } : session))}
+        onDelete={id => setSessions(current => current.filter(session => session.id !== id))}
+      />
                     </div>
                     {history.length > 0 && (
                       <button

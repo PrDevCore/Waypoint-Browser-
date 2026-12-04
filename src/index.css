@@ -25,4 +25,17 @@
   --brand-800: oklch(39.8% 0.195 277.366);
   --brand-900: oklch(35.9% 0.144 278.697);
   --brand-950: oklch(25.7% 0.09 281.288);
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+}
+
+html, body, #root { min-height: 100%; }
+body { margin: 0; overflow-x: hidden; overscroll-behavior-x: none; }
+button, a, [role="button"] { touch-action: manipulation; }
+.mobile-safe-top { padding-top: var(--app-safe-top); }
+.mobile-safe-bottom { padding-bottom: var(--app-safe-bottom); }
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
 }

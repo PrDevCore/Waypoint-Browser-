@@ -1,5 +1,10 @@
 node_modules/
-build/
+build/*
+!build/scripts/
+!build/scripts/**
+!build/README.md
+build/certs/
+build/nsis/
 dist/
 dist-electron/
 release/
@@ -8,6 +13,7 @@ coverage/
 .vs/
 .DS_Store
 *.log
+\$null
 .env*
 !.env.example
 proxyscrape*.txt
@@ -17,7 +23,10 @@ proxyscrape*.txt
 *.pvk
 *.pem
 *.key
+*.csr
+*.crt
 certificates/
+build/certs/
 
 # Android signing keystores - DO NOT COMMIT
 *.keystore

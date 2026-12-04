@@ -2,9 +2,9 @@ import React from 'react';
 import { TabType } from '../types';
 import type { VpnState } from '../types';
 import {
-  Globe, Kanban, FileText, Users,
+  Globe,
   ShieldCheck, ShieldAlert, ShieldOff,
-  Sun, Moon, Palette, Loader2,
+  Sun, Moon, Palette, Loader2, Scale, Menu,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -14,6 +14,8 @@ interface NavbarProps {
   setIsDarkMode: (dark: boolean) => void;
   vpnState: VpnState;
   onOpenThemeModal: () => void;
+  onOpenLegalCenter: () => void;
+  onOpenSideTray: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -23,6 +25,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   setIsDarkMode,
   vpnState,
   onOpenThemeModal,
+  onOpenLegalCenter,
+  onOpenSideTray,
 }) => {
   const { status, activeLocation } = vpnState;
 
@@ -49,14 +53,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                               'text-slate-400';
 
   return (
-    <header className="flex items-center justify-between gap-8 px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 transition-colors">
+    <header className="mobile-safe-top flex items-center justify-between gap-3 px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 transition-colors">
 
       {/* Brand */}
       <div className="flex items-center gap-3 shrink-0">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-brand-500 flex items-center justify-center text-white shadow-md shadow-brand-500/25">
           <Globe className="w-5 h-5" />
         </div>
-        <div>
+        <div className="hidden sm:block">
           <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
             Waypoint
           </h1>
@@ -67,14 +71,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Nav tabs */}
+      {/* Primary navigation */}
       <nav className="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
         {([
           { id: 'browser',  label: 'Browser',    icon: <Globe    className="w-3.5 h-3.5 text-blue-500" /> },
-          { id: 'workflow', label: 'Workflows',   icon: <Kanban   className="w-3.5 h-3.5 text-brand-500" /> },
-          { id: 'docs',     label: 'Docs',        icon: <FileText className="w-3.5 h-3.5 text-amber-500" /> },
-          { id: 'team',     label: 'Team Hub',    icon: <Users    className="w-3.5 h-3.5 text-emerald-500" /> },
-          { id: 'vpn',      label: 'VPN',         icon: <VpnIcon  className={`w-3.5 h-3.5 ${vpnTabColor} ${status === 'connecting' ? 'animate-spin' : ''}`} /> },
         ] as { id: TabType; label: string; icon: React.ReactNode }[]).map(({ id, label, icon }) => (
           <button
             key={id}
@@ -93,6 +93,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Controls */}
       <div className="flex items-center gap-2.5 shrink-0">
+        <button
+          onClick={onOpenSideTray}
+          aria-label="Open side tray"
+          className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+        <button
+          onClick={onOpenLegalCenter}
+          aria-label="Open privacy policy and terms"
+          className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        >
+          <Scale className="w-4 h-4" />
+        </button>
         <button
           onClick={onOpenThemeModal}
           aria-label="Customize theme"

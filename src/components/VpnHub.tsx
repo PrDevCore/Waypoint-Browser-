@@ -240,7 +240,7 @@ export function VpnHub({
           <div className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
             {electron
               ? 'Select a gateway below and configure its proxy to connect.'
-              : 'Running in browser mode — proxy routing requires the Electron desktop app.'}
+              : 'Running in browser mode — application search uses the secure web proxy; full browser proxy routing requires Electron.'}
           </div>
         )}
       </div>
@@ -250,7 +250,7 @@ export function VpnHub({
         <div className="rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 flex gap-3 text-sm text-blue-800 dark:text-blue-200">
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
-            <span className="font-semibold">Desktop app required.</span> Proxy routing is only available in the Electron desktop build. In browser mode the VPN selection is cosmetic.
+            <span className="font-semibold">Web mode limitation.</span> Search and app-owned requests use the secure same-origin web proxy. Arbitrary external sites cannot be routed through a user SOCKS/HTTP proxy by a standard browser; full browser traffic routing is available in the Electron desktop build.
           </div>
         </div>
       )}

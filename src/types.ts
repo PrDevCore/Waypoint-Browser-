@@ -16,6 +16,20 @@ export interface VpnLocation {
   proxyPassword?: string;
 }
 
+export interface BrowserSessionTab {
+  url: string;
+  title: string;
+  favicon?: string;
+}
+
+export interface BrowserSession {
+  id: string;
+  name: string;
+  tabs: BrowserSessionTab[];
+  activeUrl: string;
+  updatedAt: number;
+}
+
 export type VpnStatus = 'off' | 'connecting' | 'connected' | 'error';
 
 export interface VpnState {
@@ -132,9 +146,9 @@ export interface PasswordEntry {
 
 export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = {
   searchEngine: 'ddg',
-  homepage: 'about:blank',
-  newTabPage: 'blank',
-  restoreOnStartup: 'default',
+  homepage: 'https://waypoint-search-production.up.railway.app/',
+  newTabPage: 'homepage',
+  restoreOnStartup: 'homepage',
   fontSize: 'medium',
   zoomLevel: 100,
   showBookmarksBar: true,
