@@ -1,5 +1,8 @@
 ﻿import express, { Express, Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
+import dns from "node:dns/promises";
+import net from "node:net";
+import { Readable } from "node:stream";
 import { db, initDb, type TaskRow, type DocRow, type ChatRow } from "./db";
 import { broadcastAll } from "./ws";
 import {
@@ -22,6 +25,48 @@ export interface AppOptions {
   };
 }
 
+const RELAY_MAX_BYTES = 10 * 1024 * 1024;
+const RELAY_MAX_REDIRECTS = 3;
+
+function isPrivateAddress(address: string): boolean {
+  if (net.isIPv4(address)) {
+    const octets = address.split(".").map(Number);
+    return octets[0] === 10
+      || octets[0] === 127
+      || (octets[0] === 169 && octets[1] === 254)
+      || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31)
+      || (octets[0] === 192 && octets[1] === 168)
+      || octets[0] === 0;
+  }
+  if (net.isIPv6(address)) {
+    const normalized = address.toLowerCase();
+    return normalized === "::1"
+      || normalized === "::"
+      || normalized.startsWith("fc")
+      || normalized.startsWith("fd")
+      || normalized.startsWith("fe8")
+      || normalized.startsWith("fe9")
+      || normalized.startsWith("fea")
+      || normalized.startsWith("feb");
+  }
+  return true;
+}
+
+async function validateRelayUrl(rawUrl: string): Promise<URL> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error("Invalid relay URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Only HTTP and HTTPS URLs are allowed");
+  if (url.username || url.password) throw new Error("Relay URLs cannot contain credentials");
+  const allowedHosts = (process.env.WEB_RELAY_ALLOWED_HOSTS ?? "").split(",").map(host => host.trim().toLowerCase()).filter(Boolean);
+  if (allowedHosts.length > 0 && !allowedHosts.includes(url.hostname.toLowerCase())) throw new Error("Destination host is not allowed");
+  const records = await dns.lookup(url.hostname, { all: true });
+  if (!records.length || records.some(record => isPrivateAddress(record.address))) throw new Error("Private and local destinations are not allowed");
+  return url;
+}
 interface AuthRequest extends Request {
   user?: TokenPayload;
 }
@@ -192,6 +237,56 @@ export const createApp = ({ storePath }: AppOptions = {}): Express => {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, db: "sqlite" });
+  });
+
+  app.get("/api/proxy", requireAuth, async (req: AuthRequest, res: Response) => {
+    const rawUrl = typeof req.query.url === "string" ? req.query.url : "";
+    if (!rawUrl) {
+      res.status(400).json({ error: "A url query parameter is required." });
+      return;
+    }
+    try {
+      let target = await validateRelayUrl(rawUrl);
+      let response: globalThis.Response | undefined;
+      for (let redirect = 0; redirect <= RELAY_MAX_REDIRECTS; redirect += 1) {
+        response = await fetch(target, {
+          redirect: "manual",
+          headers: { Accept: req.headers.accept ?? "text/html,application/xhtml+xml" },
+          signal: AbortSignal.timeout(15000),
+        });
+        if (![301, 302, 303, 307, 308].includes(response.status)) break;
+        const location = response.headers.get("location");
+        if (!location || redirect === RELAY_MAX_REDIRECTS) throw new Error("Too many redirects");
+        target = await validateRelayUrl(new URL(location, target).toString());
+      }
+      if (!response) throw new Error("Relay request failed");
+      const contentLength = Number(response.headers.get("content-length") ?? 0);
+      if (contentLength > RELAY_MAX_BYTES) {
+        res.status(413).json({ error: "Relay response is too large." });
+        return;
+      }
+      if (!response.body) {
+        res.status(response.status).end();
+        return;
+      }
+      const contentType = response.headers.get("content-type");
+      if (contentType) res.setHeader("Content-Type", contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.status(response.status);
+      let bytes = 0;
+      const stream = Readable.fromWeb(response.body as any);
+      stream.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > RELAY_MAX_BYTES) stream.destroy(new Error("Relay response is too large"));
+      });
+      stream.on("error", error => {
+        if (!res.headersSent) res.status(502).json({ error: error instanceof Error ? error.message : String(error) });
+        else res.destroy(error instanceof Error ? error : undefined);
+      });
+      stream.pipe(res);
+    } catch (error) {
+      res.status(502).json({ error: error instanceof Error ? error.message : "Relay request failed" });
+    }
   });
 
   app.get("/api/searxng/health", async (_req, res) => {
